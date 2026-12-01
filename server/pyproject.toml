@@ -1,0 +1,19 @@
+[project]
+name = "helpdesk-mcp"
+version = "0.1.0"
+description = "Security-hardened MCP server for the mock helpdesk"
+requires-python = ">=3.12"
+dependencies = [
+    "httpx>=0.28",
+    "mcp>=2,<3",
+    "pydantic>=2.12",
+    "pydantic-settings>=2.6",
+    "structlog>=24.4",
+]
+
+[project.scripts]
+helpdesk-mcp = "helpdesk_mcp.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"

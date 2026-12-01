@@ -1,0 +1,17 @@
+[project]
+name = "helpdesk-api"
+version = "0.1.0"
+description = "Mock IT helpdesk API for secure-helpdesk-mcp"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "faker>=30",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy>=2.0",
+    "uvicorn>=0.32",
+]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
