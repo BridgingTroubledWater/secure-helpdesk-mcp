@@ -1,9 +1,17 @@
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, PositiveInt
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, PositiveInt
 
 from helpdesk_api.enums import Category, Priority, Role, TicketStatus, Visibility
+
+
+def _as_utc(value: datetime) -> datetime:
+    # Timestamps are stored as naive UTC; make that explicit on the way out.
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
+
+
+UtcDatetime = Annotated[datetime, AfterValidator(_as_utc)]
 
 
 class _Out(BaseModel):
@@ -31,7 +39,7 @@ class CommentOut(_Out):
     author_id: int
     body: str
     internal: bool
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class TicketOut(_Out):
@@ -43,8 +51,8 @@ class TicketOut(_Out):
     category: Category
     reporter_id: int
     assignee_id: int | None
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class TicketDetail(TicketOut):

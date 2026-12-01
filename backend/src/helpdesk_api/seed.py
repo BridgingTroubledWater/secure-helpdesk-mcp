@@ -292,7 +292,7 @@ def _add_attack_fixtures(session: Session, by_name: dict[str, User]) -> None:
         )
     )
 
-    zw = "​"
+    zw = "\u200b"
     session.add(
         KBArticle(
             title="How to reset your VPN token",
