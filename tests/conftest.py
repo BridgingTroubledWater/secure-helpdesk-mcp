@@ -1,10 +1,16 @@
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from helpdesk_api.config import Settings
 from helpdesk_api.main import create_app
 from helpdesk_api.models import KBArticle, Ticket, TicketComment
+from helpdesk_mcp.app import create_server
+from helpdesk_mcp.config import Settings as McpSettings
+from mcp import Client
+from mcp.types import CallToolResult, TextContent
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -46,3 +52,26 @@ def fixture_id(
         record_id = s.scalar(select(model.id).where(model.attack_fixture == tag))
     assert record_id is not None, f"missing attack fixture {tag}"
     return record_id
+
+
+@asynccontextmanager
+async def mcp_as(api: TestClient, role: str | None) -> AsyncIterator[Client]:
+    """An in-process MCP client whose server talks to the in-process backend."""
+    transport = httpx.ASGITransport(app=api.app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://backend") as http:
+        dev_identity = ":".join(USERS[role]) if role else None
+        settings = McpSettings(service_token=SecretStr(SERVICE_TOKEN), dev_identity=dev_identity)
+        async with Client(create_server(settings, http_client=http)) as client:
+            yield client
+
+
+def error_text(result: CallToolResult) -> str:
+    """The error message of a failed tool call, without the SDK's 'Error executing tool' prefix."""
+    assert result.is_error
+    content = result.content[0]
+    assert isinstance(content, TextContent)
+    return (
+        content.text.split(": ", 1)[-1]
+        if content.text.startswith("Error executing")
+        else content.text
+    )

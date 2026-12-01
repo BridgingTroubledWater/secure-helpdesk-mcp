@@ -30,3 +30,31 @@ to someone else return 404 rather than 403 so their existence isn't leaked.
 
 Seed phone numbers use Ofcom's drama range (07700 900xxx) and emails use the reserved
 `.example` domain, so the fake data can never point at a real person.
+
+## 2026-12-01: Reject unknown tool arguments
+
+The SDK quietly drops arguments a tool doesn't declare. That's convenient, but it also
+hides mistakes and anything an injected instruction tries to slip in. `HelpdeskServer`
+overrides `call_tool` and rejects unknown argument names with a clear error.
+
+## 2026-12-01: Explicit scope check in every tool
+
+Each tool starts with `authorized(ctx, "<tool name>")`, which looks up the required
+scope in `security/scopes.py`. I considered a decorator that wraps tools
+automatically, but it would have to fake the function signature the SDK reads to
+build the input schema. The explicit call is easier to follow, and a parametrized
+test calls every registered tool without credentials, so a missing check fails CI.
+
+## 2026-12-01: Tool tests run against the real backend in-process
+
+Instead of mocking the backend for every tool test, the MCP server talks to the actual
+FastAPI app through httpx's ASGI transport. No network, still fast, and it exercises
+the real row-level rules. The backend client's error handling is unit tested with a
+mock transport, and one integration test runs the server as a real stdio subprocess
+against a backend on a local port.
+
+## 2026-12-01: Timestamps are always sent with a timezone
+
+The MCP Inspector rejected the first tool output because naive timestamps don't match
+the `date-time` format in the output schema. The backend now marks its (UTC)
+timestamps explicitly, and the server's output models only accept aware datetimes.
