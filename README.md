@@ -87,8 +87,9 @@ uv run pytest
 ```
 
 `tests/attacks/` holds the security tests: forged and expired tokens, scope
-escalation, malformed input, and direct attempts against the backend's own access
-rules. The tests in `tests/integration/test_compose.py` run against the compose stack
+escalation, malformed input, prompt injection planted in tickets and KB articles,
+leaking contact details, unconfirmed deletes, rate limits, and direct attempts
+against the backend's own access rules. The tests in `tests/integration/test_compose.py` run against the compose stack
 with real Keycloak tokens and are skipped when it isn't running.
 
 ## License

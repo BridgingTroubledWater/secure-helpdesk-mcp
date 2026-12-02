@@ -4,7 +4,7 @@ import httpx
 import structlog
 from mcp.server.mcpserver.exceptions import ToolError
 
-from helpdesk_mcp.security.auth import Identity
+from helpdesk_mcp.security.auth import Denied, Identity
 
 log = structlog.get_logger()
 
@@ -38,7 +38,7 @@ class BackendClient:
             case 404:
                 raise ToolError("not found")
             case 403:
-                raise ToolError("permission denied")
+                raise Denied("permission denied")
             case 422:
                 raise ToolError("request rejected by the helpdesk backend")
             case 401:

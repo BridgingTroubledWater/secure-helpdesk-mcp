@@ -15,7 +15,7 @@ from helpdesk_api.main import create_app
 from mcp import Client, StdioServerParameters
 from pydantic import SecretStr
 
-from tests.conftest import SERVICE_TOKEN
+from tests.conftest import SERVICE_TOKEN, unwrap
 
 
 def _free_port() -> int:
@@ -63,5 +63,5 @@ async def test_tool_call_over_stdio(backend_url: str, tmp_path: Path) -> None:
         result = await client.call_tool("search_tickets", {"query": "VPN"})
     assert not result.is_error
     assert result.structured_content is not None
-    titles = [t["title"] for t in result.structured_content["tickets"]]
+    titles = [unwrap(t["title"]) for t in result.structured_content["tickets"]]
     assert "VPN keeps disconnecting" in titles

@@ -17,10 +17,14 @@ class AppState:
 AppContext = Context[AppState, Any]
 
 
-def authorized(ctx: AppContext, tool: str) -> tuple[BackendClient, Identity]:
-    """Return the backend client and caller, after checking the caller may use `tool`."""
-    state = ctx.request_context.lifespan_context
-    identity = state.identity  # the fixed dev identity on stdio
+def current_identity(ctx: AppContext) -> Identity | None:
+    identity = ctx.request_context.lifespan_context.identity  # the fixed dev identity on stdio
     if identity is None and (token := get_access_token()) is not None:
         identity = identity_from_token(token)
-    return state.backend, authorize(identity, tool)
+    return identity
+
+
+def authorized(ctx: AppContext, tool: str) -> tuple[BackendClient, Identity]:
+    """Return the backend client and caller, after checking the caller may use `tool`."""
+    backend = ctx.request_context.lifespan_context.backend
+    return backend, authorize(current_identity(ctx), tool)

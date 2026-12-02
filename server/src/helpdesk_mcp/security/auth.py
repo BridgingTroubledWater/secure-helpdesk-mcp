@@ -9,6 +9,10 @@ from helpdesk_mcp.security.scopes import ROLE_SCOPES, TOOL_SCOPES
 log = structlog.get_logger()
 
 
+class Denied(ToolError):
+    """The caller isn't allowed to do this (as opposed to the call failing)."""
+
+
 @dataclass(frozen=True)
 class Identity:
     username: str
@@ -41,9 +45,9 @@ def identity_from_token(token: AccessToken) -> Identity | None:
 def authorize(identity: Identity | None, tool: str) -> Identity:
     """Check the caller may use `tool`. Raises a ToolError without details otherwise."""
     if identity is None:
-        raise ToolError("not authenticated")
+        raise Denied("not authenticated")
     required = TOOL_SCOPES[tool]
     if required not in identity.scopes:
         log.info("scope_denied", user=identity.username, tool=tool, required=required)
-        raise ToolError(f"permission denied: {tool} requires scope {required}")
+        raise Denied(f"permission denied: {tool} requires scope {required}")
     return identity

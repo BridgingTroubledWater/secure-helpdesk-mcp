@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.conftest import error_text, mcp_as
+from tests.conftest import error_text, mcp_as, unwrap
 
 BAD_INPUTS: list[tuple[str, dict[str, Any]]] = [
     ("create_ticket", {"title": "x" * 201, "description": "d", "category": "other"}),
@@ -58,5 +58,5 @@ async def test_zero_width_characters_are_stripped(api: TestClient) -> None:
             "get_ticket", {"ticket_id": result.structured_content["id"]}
         )
     assert ticket.structured_content is not None
-    assert ticket.structured_content["title"] == "Password reset"
-    assert ticket.structured_content["description"] == "Hi there"
+    assert unwrap(ticket.structured_content["title"]) == "Password reset"
+    assert unwrap(ticket.structured_content["description"]) == "Hi there"

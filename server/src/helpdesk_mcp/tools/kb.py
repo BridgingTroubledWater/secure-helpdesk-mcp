@@ -1,6 +1,7 @@
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
+from helpdesk_mcp import present
 from helpdesk_mcp.inputs import Limit, Query
 from helpdesk_mcp.models import KBArticle, KBResults
 from helpdesk_mcp.state import AppContext, AppState, authorized
@@ -14,4 +15,4 @@ def register(mcp: MCPServer[AppState]) -> None:
         """Search the IT knowledge base."""
         backend, me = authorized(ctx, "search_kb")
         data = await backend.request(me, "GET", "/kb", params={"q": query, "limit": limit})
-        return KBResults(articles=[KBArticle.model_validate(a) for a in data])
+        return KBResults(articles=[present.kb_article(KBArticle.model_validate(a)) for a in data])

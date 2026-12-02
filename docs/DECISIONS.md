@@ -88,3 +88,52 @@ gets less; it never gets more than the role allows.
 OAuth 2.1 drops the password grant, so the client MCP apps use only allows the
 authorization code flow with PKCE. Scripts and the compose integration tests use a
 second client, `helpdesk-dev-cli`, which exists only for this demo setup.
+
+## 2026-12-02: Output goes through one place
+
+Every bit of user-written text a tool returns (ticket titles, descriptions, comments,
+KB articles) passes through `present.py`. It first redacts contact details the
+caller's role may not see, then runs the injection heuristics and wraps the text in
+`<untrusted_content>` tags. Hits end up in a `security_flags` list on the item,
+as `source:flag`, so a client can see exactly which field looked suspicious.
+
+The wrapper drops zero-width characters before escaping anything that looks like
+its own tags, otherwise `</untrusted​_content>` would slip past the escape. This is
+the one place where text is changed rather than just flagged, and the flag still
+records it.
+
+## 2026-12-02: Destructive tools ask the user through elicitation, with no token fallback
+
+`close_ticket` and `delete_ticket` ask "Close ticket N?" through MCP elicitation,
+using the SDK's `Resolve`/`Elicit` helpers. On the 2026-07-28 protocol that becomes
+an `InputRequiredResult`, and the client retries with the user's answer and a sealed
+`requestState`. The SDK binds that state to the tool, a hash of the arguments and the
+caller, and we give it a two-minute lifetime, so a yes for ticket 3 can't delete
+ticket 4 and can't be used by someone else.
+
+The plan had a confirmation-token flow as a fallback for clients without
+elicitation. I left it out: with a token, the model can confirm its own action, which
+is the thing this is meant to prevent. Clients without elicitation get an error
+instead.
+
+The state isn't strictly single-use: within the two minutes, replaying the same yes
+repeats the same action on the same ticket. For close and delete that changes nothing
+the second time, so I didn't add a nonce store for it.
+
+The scope check runs before the question, so an agent is never asked to confirm a
+delete they aren't allowed to do anyway.
+
+## 2026-12-02: Rate limits and audit log live in `call_tool`
+
+Every tool call goes through one override that resolves the caller, takes a token
+from their bucket (60 reads, 20 writes, 5 destructive calls a minute) and writes one
+JSON audit line when the call ends. Buckets are in memory, which is fine for one
+instance; several would need a shared store. The audit line has the sanitised
+arguments: ticket and comment bodies only as a length, other strings redacted and cut
+to 50 characters.
+
+## 2026-12-02: Secret scanning with gitleaks from its container image
+
+CI runs gitleaks over the full history with the official image rather than the
+GitHub Action, which needs a license key for organisation accounts. The demo values
+in the repo don't trip it, so there's no allowlist.
