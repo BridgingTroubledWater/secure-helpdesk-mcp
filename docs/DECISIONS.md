@@ -58,3 +58,20 @@ against a backend on a local port.
 The MCP Inspector rejected the first tool output because naive timestamps don't match
 the `date-time` format in the output schema. The backend now marks its (UTC)
 timestamps explicitly, and the server's output models only accept aware datetimes.
+
+## 2026-12-02: Token checks live in our own verifier, on top of the SDK
+
+The SDK handles the bearer middleware, the 401 with `WWW-Authenticate` and the
+protected resource metadata endpoint, but leaves verifying the token to us. The
+verifier uses PyJWT and only accepts RS256, the configured issuer, and this
+server's own URL as the audience. Keys are fetched from the JWKS URL with httpx
+and refetched when an unknown `kid` shows up, at most once a minute.
+
+The JWKS URL is a separate setting because inside Docker the server reaches
+Keycloak under a different host name than the one in the token's `iss`.
+
+## 2026-12-02: Scopes are capped by role
+
+The caller's scopes are the token's scopes intersected with what their role allows.
+A misconfigured realm can't hand an employee `admin:tickets`, and the backend's own
+role checks stay in place behind that.

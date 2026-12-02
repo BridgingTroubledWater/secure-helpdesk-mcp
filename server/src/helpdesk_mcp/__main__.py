@@ -30,7 +30,11 @@ def main() -> None:
             "Never use this outside local development.",
             dev_identity=settings.dev_identity,
         )
-    create_server(settings).run("stdio")
+    server = create_server(settings)
+    if settings.transport == "stdio":
+        server.run("stdio")
+    else:
+        server.run("streamable-http", host=settings.host, port=settings.port, stateless_http=True)
 
 
 if __name__ == "__main__":

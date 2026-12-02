@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import structlog
+from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver.exceptions import ToolError
 
 from helpdesk_mcp.security.scopes import ROLE_SCOPES, TOOL_SCOPES
@@ -22,6 +23,19 @@ def parse_dev_identity(value: str) -> Identity:
             f"dev identity must look like 'username:role' with role in {sorted(ROLE_SCOPES)}"
         )
     return Identity(username=username, role=role, scopes=ROLE_SCOPES[role])
+
+
+def identity_from_token(token: AccessToken) -> Identity | None:
+    """The caller behind a verified token, or None if it carries no helpdesk role."""
+    claims = token.claims or {}
+    roles = claims.get("realm_access", {}).get("roles", [])
+    role = next((r for r in ("admin", "agent", "employee") if r in roles), None)
+    username = claims.get("preferred_username")
+    if role is None or not username:
+        return None
+    # Never grant more than the role allows, even if the IdP is misconfigured.
+    scopes = frozenset(token.scopes) & ROLE_SCOPES[role]
+    return Identity(username=username, role=role, scopes=scopes)
 
 
 def authorize(identity: Identity | None, tool: str) -> Identity:
