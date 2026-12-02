@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+**/__pycache__
+.*_cache
+.env
+*.db
+knowledge
+.claude
+CLAUDE.md
+*-PLAN.md
+tests
+docs

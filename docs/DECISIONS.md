@@ -75,3 +75,16 @@ Keycloak under a different host name than the one in the token's `iss`.
 The caller's scopes are the token's scopes intersected with what their role allows.
 A misconfigured realm can't hand an employee `admin:tickets`, and the backend's own
 role checks stay in place behind that.
+
+## 2026-12-02: Roles decide, scopes narrow
+
+Keycloak puts every default client scope into the token, whatever the user's roles,
+so the token's scopes say what the user let the client do, not what the user may do.
+The server allows the intersection of the two. A client that asks for fewer scopes
+gets less; it never gets more than the role allows.
+
+## 2026-12-02: A separate Keycloak client for the password grant
+
+OAuth 2.1 drops the password grant, so the client MCP apps use only allows the
+authorization code flow with PKCE. Scripts and the compose integration tests use a
+second client, `helpdesk-dev-cli`, which exists only for this demo setup.

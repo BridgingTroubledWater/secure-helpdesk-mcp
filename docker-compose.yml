@@ -1,0 +1,54 @@
+# Demo stack. Every secret here is a demo value from .env; never reuse them.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    command: start-dev --import-realm
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set it in .env}
+      # Tokens carry this issuer no matter which host name the client used.
+      KC_HOSTNAME: http://localhost:8080
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./keycloak/realm-helpdesk.json:/opt/keycloak/data/import/realm-helpdesk.json:ro
+    healthcheck:
+      # The image has no curl, so speak HTTP to the management port by hand.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      HELPDESK_API_DATABASE_URL: sqlite:////tmp/helpdesk.db
+      HELPDESK_API_SERVICE_TOKEN: ${HELPDESK_SERVICE_TOKEN:?set it in .env}
+    # No published port: only the MCP server can reach the API.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/healthz')"]
+      interval: 5s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      HELPDESK_MCP_TRANSPORT: streamable-http
+      HELPDESK_MCP_HOST: 0.0.0.0
+      HELPDESK_MCP_BACKEND_URL: http://backend:8001
+      HELPDESK_MCP_SERVICE_TOKEN: ${HELPDESK_SERVICE_TOKEN:?set it in .env}
+      HELPDESK_MCP_RESOURCE_URL: http://localhost:8000/mcp
+      HELPDESK_MCP_ISSUER_URL: http://localhost:8080/realms/helpdesk
+      HELPDESK_MCP_JWKS_URL: http://keycloak:8080/realms/helpdesk/protocol/openid-connect/certs
+    ports:
+      - "8000:8000"
+    depends_on:
+      backend:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
