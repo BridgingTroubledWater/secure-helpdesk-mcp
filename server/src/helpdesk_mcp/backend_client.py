@@ -10,11 +10,7 @@ log = structlog.get_logger()
 
 
 class BackendClient:
-    """Calls the helpdesk API with the server's own service credential.
-
-    The end user's token is never forwarded. The backend learns who is acting from the
-    X-User / X-User-Role headers, which it only trusts alongside the service token.
-    """
+    """Calls the helpdesk API as the server. The end user's token is never forwarded."""
 
     def __init__(self, http: httpx.AsyncClient, service_token: str) -> None:
         self._http = http

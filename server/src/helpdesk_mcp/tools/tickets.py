@@ -74,7 +74,11 @@ def register(mcp: MCPServer[AppState]) -> None:
     ) -> TicketSummary:
         """Change a ticket's status and/or assignee (agents and admins)."""
         backend, me = authorized(ctx, "update_ticket_status")
-        payload = {k: v for k, v in {"status": status, "assignee_id": assignee_id}.items() if v}
+        payload: dict[str, str | int] = {}
+        if status is not None:
+            payload["status"] = status
+        if assignee_id is not None:
+            payload["assignee_id"] = assignee_id
         data = await backend.request(me, "PATCH", f"/tickets/{ticket_id}", json=payload)
         return TicketSummary.model_validate(data)
 

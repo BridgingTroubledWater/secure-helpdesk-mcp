@@ -1,5 +1,7 @@
 """T2: scope and privilege escalation through the MCP tools."""
 
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from helpdesk_mcp.security.scopes import ROLE_SCOPES, TOOL_SCOPES
@@ -7,7 +9,7 @@ from helpdesk_mcp.security.scopes import ROLE_SCOPES, TOOL_SCOPES
 from tests.conftest import error_text, mcp_as
 
 # Minimal valid arguments per tool, so the call reaches the scope check.
-ARGS = {
+ARGS: dict[str, dict[str, Any]] = {
     "search_tickets": {},
     "get_ticket": {"ticket_id": 1},
     "create_ticket": {"title": "Test", "description": "x", "category": "other"},
@@ -37,7 +39,7 @@ async def test_unauthenticated_caller_is_denied(api: TestClient, tool: str) -> N
     async with mcp_as(api, None) as client:
         result = await client.call_tool(tool, ARGS[tool])
     assert result.is_error
-    assert error_text(result) == "not authenticated"  # type: ignore[union-attr]
+    assert error_text(result) == "not authenticated"
 
 
 @pytest.mark.parametrize(

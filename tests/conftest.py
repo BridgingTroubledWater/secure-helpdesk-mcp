@@ -66,12 +66,10 @@ async def mcp_as(api: TestClient, role: str | None) -> AsyncIterator[Client]:
 
 
 def error_text(result: CallToolResult) -> str:
-    """The error message of a failed tool call, without the SDK's 'Error executing tool' prefix."""
+    """The message of a failed tool call, without the SDK's "Error executing tool X: " prefix."""
     assert result.is_error
     content = result.content[0]
     assert isinstance(content, TextContent)
-    return (
-        content.text.split(": ", 1)[-1]
-        if content.text.startswith("Error executing")
-        else content.text
-    )
+    if content.text.startswith("Error executing tool"):
+        return content.text.split(": ", 1)[1]
+    return content.text

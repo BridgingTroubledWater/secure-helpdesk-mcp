@@ -44,7 +44,7 @@ async def test_extra_fields_named_in_error(api: TestClient) -> None:
     async with mcp_as(api, "admin") as client:
         result = await client.call_tool("get_ticket", {"ticket_id": 1, "as_user": "lisa.lawson"})
     assert result.is_error
-    assert error_text(result) == "unexpected arguments: as_user"  # type: ignore[union-attr]
+    assert error_text(result) == "unexpected arguments: as_user"
 
 
 async def test_zero_width_characters_are_stripped(api: TestClient) -> None:

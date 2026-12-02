@@ -114,7 +114,7 @@ async def test_missing_ticket_is_clean_error(api: TestClient) -> None:
     async with mcp_as(api, "admin") as client:
         result = await client.call_tool("get_ticket", {"ticket_id": 999999})
     assert result.is_error
-    assert error_text(result) == "not found"  # type: ignore[union-attr]
+    assert error_text(result) == "not found"
 
 
 @pytest.mark.parametrize(
