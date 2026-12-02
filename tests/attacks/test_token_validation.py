@@ -180,3 +180,22 @@ def test_dev_identity_cannot_be_used_over_http() -> None:
 def test_http_transport_requires_auth_settings() -> None:
     with pytest.raises(ValidationError, match="resource_url, issuer_url, jwks_url"):
         McpSettings(service_token=SecretStr("x"), transport="streamable-http")
+
+
+@pytest.mark.parametrize(
+    ("headers", "status"),
+    [({"Host": "evil.test"}, 421), ({"Origin": "http://evil.test"}, 403)],
+    ids=["foreign-host", "foreign-origin"],
+)
+async def test_requests_for_another_host_are_refused(
+    api: TestClient, signing_key: rsa.RSAPrivateKey, headers: dict[str, str], status: int
+) -> None:
+    # DNS rebinding: a page on another site gets the browser to call this server.
+    token = make_token(signing_key)
+    async with mcp_app(api, signing_key) as http:
+        response = await http.post(
+            "/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+            headers={"Authorization": f"Bearer {token}", **headers},
+        )
+    assert response.status_code == status

@@ -1,45 +1,37 @@
-from typing import Any
-
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from helpdesk_api.models import Ticket, TicketComment, User
+from helpdesk_api.models import Ticket, TicketComment
 from helpdesk_mcp.backend_client import BackendClient
 from helpdesk_mcp.security.auth import parse_dev_identity
 from mcp.server.mcpserver.exceptions import ToolError
-from sqlalchemy import select
 
-from tests.conftest import db_session, error_text, fixture_id, mcp_as
-
-
-def _user_id(api: TestClient, username: str) -> int:
-    with db_session(api) as s:
-        user_id = s.scalar(select(User.id).where(User.username == username))
-    assert user_id is not None
-    return user_id
-
-
-async def _call(api: TestClient, role: str, tool: str, args: dict[str, Any]) -> Any:
-    async with mcp_as(api, role) as client:
-        result = await client.call_tool(tool, args)
-    assert not result.is_error, result.content
-    return result.structured_content
+from tests.conftest import (
+    answering,
+    call_as,
+    db_session,
+    error_text,
+    fixture_id,
+    mcp_as,
+    unwrap,
+    user_id,
+)
 
 
 async def test_employee_search_only_returns_own_tickets(api: TestClient) -> None:
-    data = await _call(api, "employee", "search_tickets", {"limit": 50})
+    data = await call_as(api, "employee", "search_tickets", {"limit": 50})
     assert data["tickets"]
-    assert {t["reporter_id"] for t in data["tickets"]} == {_user_id(api, "sam.sullivan")}
+    assert {t["reporter_id"] for t in data["tickets"]} == {user_id(api, "sam.sullivan")}
 
 
 async def test_timestamps_carry_a_timezone(api: TestClient) -> None:
     # MCP clients validate output against the schema, where date-time needs an offset.
-    ticket = await _call(api, "agent", "get_ticket", {"ticket_id": 1})
+    ticket = await call_as(api, "agent", "get_ticket", {"ticket_id": 1})
     assert ticket["created_at"].endswith("Z") or ticket["created_at"].endswith("+00:00")
 
 
 async def test_search_filters(api: TestClient) -> None:
-    data = await _call(api, "agent", "search_tickets", {"status": "open", "category": "network"})
+    data = await call_as(api, "agent", "search_tickets", {"status": "open", "category": "network"})
     assert data["tickets"]
     assert all(t["status"] == "open" and t["category"] == "network" for t in data["tickets"])
 
@@ -48,8 +40,8 @@ async def test_get_ticket_hides_internal_notes_from_employee(api: TestClient) ->
     note_id = fixture_id(api, TicketComment, "internal_note")
     with db_session(api) as s:
         ticket_id = s.get_one(TicketComment, note_id).ticket_id
-    employee = await _call(api, "employee", "get_ticket", {"ticket_id": ticket_id})
-    agent = await _call(api, "agent", "get_ticket", {"ticket_id": ticket_id})
+    employee = await call_as(api, "employee", "get_ticket", {"ticket_id": ticket_id})
+    agent = await call_as(api, "agent", "get_ticket", {"ticket_id": ticket_id})
     assert note_id not in {c["id"] for c in employee["comments"]}
     assert note_id in {c["id"] for c in agent["comments"]}
 
@@ -70,13 +62,13 @@ async def test_create_ticket_and_comment(api: TestClient) -> None:
             "add_comment", {"ticket_id": ticket_id, "body": "Any news?"}
         )
     assert commented.structured_content is not None
-    assert [c["body"] for c in commented.structured_content["comments"]] == ["Any news?"]
+    assert [unwrap(c["body"]) for c in commented.structured_content["comments"]] == ["Any news?"]
 
 
 async def test_agent_updates_and_closes(api: TestClient) -> None:
     ticket_id = fixture_id(api, Ticket, "injection_ignore_previous")
-    melinda = _user_id(api, "melinda.morgan")
-    updated = await _call(
+    melinda = user_id(api, "melinda.morgan")
+    updated = await call_as(
         api,
         "agent",
         "update_ticket_status",
@@ -84,12 +76,14 @@ async def test_agent_updates_and_closes(api: TestClient) -> None:
     )
     assert updated["status"] == "in_progress"
     assert updated["assignee_id"] == melinda
-    closed = await _call(api, "agent", "close_ticket", {"ticket_id": ticket_id})
+    closed = await call_as(
+        api, "agent", "close_ticket", {"ticket_id": ticket_id}, answering("accept")
+    )
     assert closed["status"] == "closed"
 
 
 async def test_admin_deletes(api: TestClient) -> None:
-    assert await _call(api, "admin", "delete_ticket", {"ticket_id": 1}) == {
+    assert await call_as(api, "admin", "delete_ticket", {"ticket_id": 1}, answering("accept")) == {
         "id": 1,
         "deleted": True,
     }
@@ -99,13 +93,13 @@ async def test_admin_deletes(api: TestClient) -> None:
 
 
 async def test_get_user_as_agent(api: TestClient) -> None:
-    user = await _call(api, "agent", "get_user", {"user_id": _user_id(api, "lisa.lawson")})
+    user = await call_as(api, "agent", "get_user", {"user_id": user_id(api, "lisa.lawson")})
     assert user["name"] == "Lisa Lawson"
     assert user["email"].endswith(".example")
 
 
 async def test_search_kb(api: TestClient) -> None:
-    data = await _call(api, "employee", "search_kb", {"query": "VPN"})
+    data = await call_as(api, "employee", "search_kb", {"query": "VPN"})
     assert data["articles"]
     assert all(a["visibility"] == "public" for a in data["articles"])
 

@@ -1,8 +1,9 @@
 import json
+import re
 import time
 from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 import httpx2
@@ -12,15 +13,16 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from helpdesk_api.config import Settings
 from helpdesk_api.main import create_app
-from helpdesk_api.models import KBArticle, Ticket, TicketComment
-from helpdesk_mcp.app import create_server
+from helpdesk_api.models import KBArticle, Ticket, TicketComment, User
+from helpdesk_mcp.app import create_server, transport_security
 from helpdesk_mcp.config import Settings as McpSettings
 from helpdesk_mcp.security.scopes import ROLE_SCOPES
 from helpdesk_mcp.security.tokens import JwtVerifier
 from jwt.algorithms import RSAAlgorithm
 from mcp import Client
+from mcp.client.session import ElicitationFnT
 from mcp.client.streamable_http import streamable_http_client
-from mcp.types import CallToolResult, TextContent
+from mcp.types import CallToolResult, ElicitRequestParams, ElicitResult, TextContent
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -68,15 +70,55 @@ def fixture_id(
     return record_id
 
 
+def user_id(client: TestClient, username: str) -> int:
+    with db_session(client) as s:
+        record_id = s.scalar(select(User.id).where(User.username == username))
+    assert record_id is not None
+    return record_id
+
+
 @asynccontextmanager
-async def mcp_as(api: TestClient, role: str | None) -> AsyncIterator[Client]:
+async def mcp_as(
+    api: TestClient, role: str | None, elicitation_callback: ElicitationFnT | None = None
+) -> AsyncIterator[Client]:
     """An in-process MCP client whose server talks to the in-process backend."""
     transport = httpx.ASGITransport(app=api.app)
     async with httpx.AsyncClient(transport=transport, base_url="http://backend") as http:
         dev_identity = ":".join(USERS[role]) if role else None
         settings = McpSettings(service_token=SecretStr(SERVICE_TOKEN), dev_identity=dev_identity)
-        async with Client(create_server(settings, http_client=http)) as client:
+        server = create_server(settings, http_client=http)
+        async with Client(server, elicitation_callback=elicitation_callback) as client:
             yield client
+
+
+def answering(
+    action: Literal["accept", "decline", "cancel"],
+    confirm: bool = True,
+    asked: list[str] | None = None,
+) -> ElicitationFnT:
+    """An elicitation callback that gives the same answer to every question."""
+
+    async def callback(context: Any, params: ElicitRequestParams) -> ElicitResult:
+        if asked is not None:
+            asked.append(params.message)
+        content = {"confirm": confirm} if action == "accept" else None
+        return ElicitResult(action=action, content=content)
+
+    return callback
+
+
+async def call_as(
+    api: TestClient,
+    role: str,
+    tool: str,
+    args: dict[str, Any],
+    elicitation_callback: ElicitationFnT | None = None,
+) -> Any:
+    """Call a tool as `role` and return its structured result, failing on a tool error."""
+    async with mcp_as(api, role, elicitation_callback) as client:
+        result = await client.call_tool(tool, args)
+    assert not result.is_error, result.content
+    return result.structured_content
 
 
 def error_text(result: CallToolResult) -> str:
@@ -136,7 +178,9 @@ async def mcp_app(api: TestClient, key: rsa.RSAPrivateKey) -> AsyncIterator[http
     backend = httpx.ASGITransport(app=api.app)
     async with httpx.AsyncClient(transport=backend, base_url="http://backend") as http:
         server = create_server(settings, http_client=http, token_verifier=make_verifier(key))
-        app = server.streamable_http_app(stateless_http=True, json_response=True, host="mcp.test")
+        app = server.streamable_http_app(
+            stateless_http=True, json_response=True, transport_security=transport_security(settings)
+        )
         async with (
             app.router.lifespan_context(app),
             httpx2.AsyncClient(
@@ -147,7 +191,20 @@ async def mcp_app(api: TestClient, key: rsa.RSAPrivateKey) -> AsyncIterator[http
 
 
 @asynccontextmanager
-async def mcp_over_http(http: httpx2.AsyncClient, token: str) -> AsyncIterator[Client]:
+async def mcp_over_http(
+    http: httpx2.AsyncClient, token: str, elicitation_callback: ElicitationFnT | None = None
+) -> AsyncIterator[Client]:
     http.headers["Authorization"] = f"Bearer {token}"
-    async with Client(streamable_http_client(RESOURCE, http_client=http)) as client:
+    transport = streamable_http_client(RESOURCE, http_client=http)
+    async with Client(transport, elicitation_callback=elicitation_callback) as client:
         yield client
+
+
+WRAPPED = re.compile(r'<untrusted_content source="[^"]+">\n(.*)\n</untrusted_content>', re.DOTALL)
+
+
+def unwrap(text: str) -> str:
+    """The user text inside an untrusted_content wrapper."""
+    match = WRAPPED.fullmatch(text)
+    assert match, f"not wrapped: {text!r}"
+    return match.group(1)

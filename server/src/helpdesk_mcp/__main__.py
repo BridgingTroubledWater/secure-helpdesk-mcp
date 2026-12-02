@@ -3,7 +3,7 @@ import sys
 
 import structlog
 
-from helpdesk_mcp.app import create_server
+from helpdesk_mcp.app import create_server, transport_security
 from helpdesk_mcp.config import Settings
 
 
@@ -34,7 +34,13 @@ def main() -> None:
     if settings.transport == "stdio":
         server.run("stdio")
     else:
-        server.run("streamable-http", host=settings.host, port=settings.port, stateless_http=True)
+        server.run(
+            "streamable-http",
+            host=settings.host,
+            port=settings.port,
+            stateless_http=True,
+            transport_security=transport_security(settings),
+        )
 
 
 if __name__ == "__main__":

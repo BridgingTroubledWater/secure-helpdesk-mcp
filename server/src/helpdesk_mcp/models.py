@@ -22,6 +22,8 @@ class TicketSummary(BaseModel):
     reporter_id: int
     assignee_id: int | None
     updated_at: AwareDatetime
+    # "source:flag" for every heuristic injection hit in this item's text.
+    security_flags: list[str] = []
 
 
 class Ticket(TicketSummary):
@@ -51,6 +53,7 @@ class KBArticle(BaseModel):
     body: str
     tags: list[str]
     visibility: str
+    security_flags: list[str] = []
 
 
 class KBResults(BaseModel):
