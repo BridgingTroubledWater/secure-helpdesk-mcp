@@ -7,18 +7,22 @@ from urllib.parse import urlparse
 
 import httpx
 from mcp.server.auth.provider import TokenVerifier
+from mcp.server.auth.routes import create_protected_resource_routes
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.request_state import RequestStateSecurity
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, InputRequiredResult
+from starlette.applications import Starlette
+from starlette.routing import Route
 
 from helpdesk_mcp import audit
 from helpdesk_mcp.backend_client import BackendClient
 from helpdesk_mcp.config import Settings
 from helpdesk_mcp.security.auth import Denied, parse_dev_identity
 from helpdesk_mcp.security.ratelimit import RateLimiter
+from helpdesk_mcp.security.scopes import TOOL_SCOPES
 from helpdesk_mcp.security.tokens import JwtVerifier
 from helpdesk_mcp.state import AppState, current_identity
 from helpdesk_mcp.tools import kb, tickets, users
@@ -66,6 +70,24 @@ class HelpdeskServer(MCPServer[AppState]):
                 flags=flags,
                 latency_ms=(time.perf_counter() - started) * 1000,
             )
+
+    def streamable_http_app(self, **kwargs: Any) -> Starlette:
+        app = super().streamable_http_app(**kwargs)
+        auth = self.settings.auth
+        if auth is None or auth.resource_server_url is None:
+            return app
+        # The SDK only lists scopes_supported if every token must carry all of them,
+        # which would lock out employees. Publish them without requiring them.
+        (metadata,) = create_protected_resource_routes(
+            resource_url=auth.resource_server_url,
+            authorization_servers=[auth.issuer_url],
+            scopes_supported=sorted(set(TOOL_SCOPES.values())),
+        )
+        app.router.routes = [
+            metadata if isinstance(r, Route) and r.path == metadata.path else r
+            for r in app.router.routes
+        ]
+        return app
 
     async def _reject_unknown_arguments(self, name: str, arguments: dict[str, Any]) -> None:
         # The SDK silently drops unknown arguments. Reject them instead, so a client

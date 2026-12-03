@@ -137,3 +137,10 @@ to 50 characters.
 CI runs gitleaks over the full history with the official image rather than the
 GitHub Action, which needs a license key for organisation accounts. The demo values
 in the repo don't trip it, so there's no allowlist.
+
+## 2026-12-04: The resource metadata lists our scopes
+
+Clients read `scopes_supported` from the protected resource metadata to know what to
+ask for. The SDK only fills it from `required_scopes`, and setting that would make
+every token carry every scope, which locks out employees. The server now swaps the
+SDK's metadata route for one that lists all tool scopes without requiring them.
