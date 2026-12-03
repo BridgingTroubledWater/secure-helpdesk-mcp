@@ -1,0 +1,345 @@
+[
+  {
+    "name": "add_comment",
+    "description": "Add a comment to a ticket. Internal notes are only allowed for agents.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "exclusiveMinimum": 0,
+          "title": "Ticket Id",
+          "type": "integer"
+        },
+        "body": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "title": "Body",
+          "type": "string"
+        },
+        "internal": {
+          "default": false,
+          "title": "Internal",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ticket_id",
+        "body"
+      ],
+      "title": "add_commentArguments"
+    }
+  },
+  {
+    "name": "close_ticket",
+    "description": "Close a ticket (agents and admins). The user is asked to confirm.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "exclusiveMinimum": 0,
+          "title": "Ticket Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "close_ticketArguments"
+    },
+    "annotations": {
+      "destructive_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "create_ticket",
+    "description": "Open a new helpdesk ticket on behalf of the current user.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "maxLength": 200,
+          "minLength": 3,
+          "title": "Title",
+          "type": "string"
+        },
+        "description": {
+          "maxLength": 5000,
+          "minLength": 1,
+          "title": "Description",
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "hardware",
+            "software",
+            "network",
+            "access",
+            "email",
+            "other"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "priority": {
+          "default": "medium",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ],
+          "title": "Priority",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "description",
+        "category"
+      ],
+      "title": "create_ticketArguments"
+    }
+  },
+  {
+    "name": "delete_ticket",
+    "description": "Permanently delete a ticket (admins only). The user is asked to confirm.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "exclusiveMinimum": 0,
+          "title": "Ticket Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "delete_ticketArguments"
+    },
+    "annotations": {
+      "destructive_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "get_ticket",
+    "description": "Get a ticket with its comments.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "exclusiveMinimum": 0,
+          "title": "Ticket Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "get_ticketArguments"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "get_user",
+    "description": "Look up a user's profile. Contact details depend on the caller's role.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "user_id": {
+          "exclusiveMinimum": 0,
+          "title": "User Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "user_id"
+      ],
+      "title": "get_userArguments"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "search_kb",
+    "description": "Search the IT knowledge base.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "limit": {
+          "default": 10,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "search_kbArguments"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "search_tickets",
+    "description": "Search helpdesk tickets. Employees only see tickets they reported.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Query"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "open",
+                "in_progress",
+                "resolved",
+                "closed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "priority": {
+          "anyOf": [
+            {
+              "enum": [
+                "low",
+                "medium",
+                "high",
+                "critical"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Priority"
+        },
+        "category": {
+          "anyOf": [
+            {
+              "enum": [
+                "hardware",
+                "software",
+                "network",
+                "access",
+                "email",
+                "other"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Category"
+        },
+        "limit": {
+          "default": 20,
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Limit",
+          "type": "integer"
+        }
+      },
+      "title": "search_ticketsArguments"
+    },
+    "annotations": {
+      "read_only_hint": true,
+      "open_world_hint": false
+    }
+  },
+  {
+    "name": "update_ticket_status",
+    "description": "Change a ticket's status and/or assignee (agents and admins).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "ticket_id": {
+          "exclusiveMinimum": 0,
+          "title": "Ticket Id",
+          "type": "integer"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "open",
+                "in_progress",
+                "resolved",
+                "closed"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "assignee_id": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Assignee Id"
+        }
+      },
+      "required": [
+        "ticket_id"
+      ],
+      "title": "update_ticket_statusArguments"
+    }
+  }
+]
