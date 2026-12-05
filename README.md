@@ -152,8 +152,10 @@ docs/        architecture and decision log
 This is a demo, not a product. The injection detector is a list of patterns, PII
 redaction in free text is regex-based, and rate limits and the confirmation key live
 in memory, so several instances would need shared storage for both. Confirmation
-only helps if the client puts the question in front of a person. Keycloak runs in
-development mode over plain HTTP. The threat model has the full list.
+only helps if the client puts the question in front of a person, and a client that
+doesn't implement elicitation can't close or delete at all — the call is refused.
+Keycloak runs in development mode over plain HTTP. The threat model has the full
+list.
 
 Choices and deviations from the original plan are recorded in
 [`docs/DECISIONS.md`](docs/DECISIONS.md).
