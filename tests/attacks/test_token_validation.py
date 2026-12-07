@@ -13,6 +13,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from helpdesk_mcp.config import Settings as McpSettings
+from helpdesk_mcp.security.scopes import ROLE_SCOPES
 from pydantic import SecretStr, ValidationError
 
 from tests.conftest import (
@@ -129,6 +130,14 @@ async def test_protected_resource_metadata_names_the_issuer(
     metadata = response.json()
     assert metadata["resource"] == RESOURCE
     assert metadata["authorization_servers"] == [ISSUER]
+
+
+async def test_protected_resource_metadata_lists_scopes_without_requiring_them(
+    api: TestClient, signing_key: rsa.RSAPrivateKey
+) -> None:
+    async with mcp_app(api, signing_key) as http:
+        metadata = (await http.get("/.well-known/oauth-protected-resource/mcp")).json()
+    assert metadata["scopes_supported"] == sorted(ROLE_SCOPES["admin"])
 
 
 async def test_employee_can_search_own_tickets_but_not_delete(
