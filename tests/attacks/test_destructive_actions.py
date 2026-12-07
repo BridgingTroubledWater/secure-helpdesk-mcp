@@ -1,4 +1,4 @@
-"""T7: closing or deleting a ticket needs an explicit yes from the user, not the model."""
+"""T5: closing or deleting a ticket needs an explicit yes from the user, not the model."""
 
 from typing import Literal
 

@@ -1,4 +1,4 @@
-"""T5: one user can't flood the helpdesk through the MCP server."""
+"""T8: one user can't flood the helpdesk through the MCP server."""
 
 import pytest
 from fastapi.testclient import TestClient

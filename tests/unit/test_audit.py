@@ -1,3 +1,5 @@
+"""T9: the audit log records every call without leaking tokens, ticket text or contact details."""
+
 from typing import Any
 
 from fastapi.testclient import TestClient
