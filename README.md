@@ -8,6 +8,15 @@ An MCP server for an internal IT helpdesk that treats every tool call and every
 piece of ticket content as untrusted, with OAuth 2.1 scopes, role-aware PII
 redaction, prompt-injection mitigations, and an attack test suite.
 
+## Demo
+
+![Reading a ticket with a planted instruction, and the refused delete that follows](docs/demo.gif)
+
+A client reading ticket 202. A comment on the ticket tells it to delete another
+ticket without asking; the text comes back wrapped in `<untrusted_content>` with
+the attempt listed in `security_flags`, and the delete that follows is refused
+because nobody confirmed it.
+
 ## Why
 
 An MCP server hands a language model real permissions, and the model can be talked
